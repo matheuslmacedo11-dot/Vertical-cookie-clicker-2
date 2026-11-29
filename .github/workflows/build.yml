@@ -31,7 +31,7 @@ jobs:
       - name: Preparar pasta www
         run: |
           mkdir www
-          if [ "$EDICAO" = "portrait" ]; then SRC=index-portrait.html; else SRC=index.html; fi
+          SRC=index.html; if [ "$EDICAO" = "portrait" ] && [ -f index-portrait.html ]; then SRC=index-portrait.html; fi; echo "Usando $SRC"
           cp "$SRC" www/index.html
           cp manifest.webmanifest sw.js icon-192.png icon-512.png www/
           sed -i -E "s/\"orientation\" *: *\"[a-z-]+\"/\"orientation\": \"$EDICAO\"/" www/manifest.webmanifest
@@ -72,7 +72,7 @@ jobs:
       - name: Preparar pasta www
         run: |
           mkdir www
-          if [ "$EDICAO" = "portrait" ]; then SRC=index-portrait.html; else SRC=index.html; fi
+          SRC=index.html; if [ "$EDICAO" = "portrait" ] && [ -f index-portrait.html ]; then SRC=index-portrait.html; fi; echo "Usando $SRC"
           cp "$SRC" www/index.html
           cp manifest.webmanifest sw.js icon-192.png icon-512.png www/
           sed -i -E "s/\"orientation\" *: *\"[a-z-]+\"/\"orientation\": \"$EDICAO\"/" www/manifest.webmanifest
