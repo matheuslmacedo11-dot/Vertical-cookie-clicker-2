@@ -1,0 +1,84 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      edicao:
+        description: "Qual versao do jogo compilar"
+        type: choice
+        options: [portrait, landscape]
+        default: portrait
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+env:
+  # push no main = versao em pe (portrait). Rodando na mao voce escolhe.
+  EDICAO: ${{ inputs.edicao || 'portrait' }}
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Preparar pasta www
+        run: |
+          mkdir www
+          if [ "$EDICAO" = "portrait" ]; then SRC=index-portrait.html; else SRC=index.html; fi
+          cp "$SRC" www/index.html
+          cp manifest.webmanifest sw.js icon-192.png icon-512.png www/
+          sed -i -E "s/\"orientation\" *: *\"[a-z-]+\"/\"orientation\": \"$EDICAO\"/" www/manifest.webmanifest
+      - run: npm install
+      - run: npx cap add android
+      - name: Aplicar icone
+        run: |
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for d in android/app/src/main/res/mipmap-*; do
+            cp icon-512.png "$d/ic_launcher.png"
+            cp icon-512.png "$d/ic_launcher_round.png"
+          done
+      - name: Travar orientacao do app
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          if [ "$EDICAO" = "portrait" ]; then O=portrait; else O=sensorLandscape; fi
+          sed -i -E 's/ android:screenOrientation="[^"]*"//' "$M"
+          sed -i -E "s/<activity /<activity android:screenOrientation=\"$O\" /" "$M"
+          grep -n screenOrientation "$M"
+      - run: npx cap sync android
+      - name: Usar chave de assinatura fixa
+        run: mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
+      - name: Compilar APK
+        run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - name: Publicar APK na aba Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk
+          name: Cookie Clicker APK
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+  pages:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar pasta www
+        run: |
+          mkdir www
+          if [ "$EDICAO" = "portrait" ]; then SRC=index-portrait.html; else SRC=index.html; fi
+          cp "$SRC" www/index.html
+          cp manifest.webmanifest sw.js icon-192.png icon-512.png www/
+          sed -i -E "s/\"orientation\" *: *\"[a-z-]+\"/\"orientation\": \"$EDICAO\"/" www/manifest.webmanifest
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: www
+      - id: deploy
+        uses: actions/deploy-pages@v4
