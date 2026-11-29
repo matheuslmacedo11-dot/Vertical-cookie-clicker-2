@@ -49,8 +49,8 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           if [ "$EDICAO" = "portrait" ]; then O=portrait; else O=sensorLandscape; fi
           sed -i -E 's/ android:screenOrientation="[^"]*"//' "$M"
-          sed -i -E "s/<activity /<activity android:screenOrientation=\"$O\" /" "$M"
-          grep -n screenOrientation "$M"
+          sed -i -E "0,/<activity/ s/<activity/<activity android:screenOrientation=\"$O\"/" "$M"
+          grep -q "screenOrientation=\"$O\"" "$M" && echo "Orientacao travada em $O" || { echo "Nao achei a tag activity"; cat "$M"; exit 1; }
       - run: npx cap sync android
       - name: Usar chave de assinatura fixa
         run: mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
